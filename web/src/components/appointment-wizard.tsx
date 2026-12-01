@@ -16,6 +16,24 @@ type OpenWizard = (page?: string) => void;
 
 const AppointmentContext = createContext<{ open: OpenWizard }>({ open: () => {} });
 
+function trackBookingConversion() {
+  const w = window as Window & {
+    dataLayer?: unknown[];
+    gtag?: (...args: unknown[]) => void;
+  };
+  w.dataLayer = w.dataLayer ?? [];
+  if (typeof w.gtag !== "function") {
+    w.gtag = function gtag() {
+      w.dataLayer?.push(arguments);
+    };
+  }
+  w.gtag("event", "conversion", {
+    send_to: "AW-18606443358/WwqACIKWgcMdEN6Wn6hF",
+    value: 1.0,
+    currency: "EUR",
+  });
+}
+
 export function useAppointment() {
   return useContext(AppointmentContext);
 }
@@ -127,6 +145,7 @@ function AppointmentDialog({
   const panelRef = useRef<HTMLDivElement>(null);
   const companyRef = useRef<HTMLInputElement>(null);
   const saving = useRef(false);
+  const conversionSent = useRef(false);
   const closeRef = useRef<() => void>(() => {});
   const [step, setStep] = useState<Step>("preference");
   const [preference, setPreference] = useState<Preference | null>(null);
@@ -157,6 +176,7 @@ function AppointmentDialog({
     setErrorCode("");
     setPending(null);
     setWhatsappHref("");
+    conversionSent.current = false;
   }, []);
 
   const close = useCallback(() => {
@@ -332,6 +352,10 @@ function AppointmentDialog({
       }
       if (!nextId && current === "preference" && leadId === null) setHoneypot(true);
       if (typeof payload.whatsapp === "string") setWhatsappHref(safeWhatsapp(payload.whatsapp));
+      if (current === "email" && nextId && !conversionSent.current) {
+        conversionSent.current = true;
+        trackBookingConversion();
+      }
       setStep(current === "preference" ? "name" : current === "name" ? "phone" : current === "phone" ? "email" : "success");
     } catch {
       setErrorCode("server");
